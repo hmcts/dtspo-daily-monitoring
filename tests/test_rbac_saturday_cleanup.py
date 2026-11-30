@@ -28,6 +28,7 @@ IDS = {
     "NESTED_GROUP": "0e000000-0000-0000-0000-00000000000e",
     "APPROVED_GROUP": "0d000000-0000-0000-0000-00000000000d",
     "DAN": "da000000-0000-0000-0000-000000000006",
+    "DELETED_GROUP": "300e771f-856c-45cc-b899-40d78281e9c1",
 }
 
 FAKE_AZ = r'''
@@ -88,6 +89,7 @@ ASSIGNMENTS = {
         owner(HMCTS, "dddddddd-dddd-dddd-dddd-dddddddddddd", OWNERS_GROUP, "Group"),
         owner(HMCTS, "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee", CONTRIBUTORS_GROUP, "Group"),
         owner(HMCTS, "ffffffff-ffff-ffff-ffff-ffffffffffff", APPROVED_GROUP, "Group"),
+        owner(HMCTS, "99999999-9999-9999-9999-999999999999", DELETED_GROUP, "Group"),
     ],
     CFT_SUB: [owner(f"/subscriptions/{CFT_SUB}", "cccccccc-cccc-cccc-cccc-cccccccccccc", O365_ADMIN_GA)],
 }
@@ -157,6 +159,9 @@ if args[:3] == ["role", "assignment", "list"]:
     respond([] if "--scope" in args else ASSIGNMENTS.get(arg("--subscription"), []))
 if args[:3] == ["ad", "user", "show"]:
     respond(USERS[arg("--id")])
+if args[:3] in (["ad", "group", "show"], ["ad", "group", "member"]) and arg("--group") == DELETED_GROUP:
+    print(f"ERROR: Resource '{DELETED_GROUP}' does not exist or one of its queried reference-property objects are not present.", file=sys.stderr)
+    sys.exit(1)
 if args[:3] == ["ad", "group", "show"]:
     if arg("--group") == APPROVED_GROUP:
         if os.environ.get("FAIL_GROUP_LOOKUP") == "name":
@@ -287,6 +292,13 @@ class SaturdayCleanupTests(unittest.TestCase):
         )
         self.assertNotIn("Carol.Jones@HMCTS.NET", report)
         self.assertNotIn("Bob.Smith@HMCTS.NET", report)
+
+    def test_deleted_group_with_orphaned_assignment_does_not_abort_cleanup(self):
+        result, _, removed, _ = self.run_audit()
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("it no longer exists", result.stdout)
+        self.assertIn((IDS["OWNERS_GROUP"], IDS["BOB"]), removed)
 
     def test_approved_grant_protects_membership_with_an_unapproved_grant(self):
         exceptions = EXCEPTIONS + f"""\
