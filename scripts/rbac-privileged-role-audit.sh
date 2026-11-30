@@ -703,6 +703,12 @@ for gid in group_ids:
             capture_output=True, text=True, timeout=15
         )
         if result.returncode != 0:
+            # A deleted group leaves orphaned role assignments but has no members, so it grants no access.
+            if 'does not exist' in result.stderr or 'Request_ResourceNotFound' in result.stderr:
+                print(f"  Skipping group {gid}: it no longer exists, so its role assignments grant no access")
+                group_info[gid] = gid
+                group_members[gid] = []
+                continue
             raise RuntimeError(result.stderr.strip()[:300])
         display_name = json.loads(result.stdout).get('displayName')
         if not isinstance(display_name, str) or not display_name.strip():
