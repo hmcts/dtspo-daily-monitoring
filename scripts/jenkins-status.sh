@@ -74,6 +74,15 @@ elif (( "$BUILD_QUEUE_COUNT" <= 125 )); then
   BUILD_QUEUE_STATUS=":yellow_circle:"
 fi
 
+DISK_FREE=$( curl -u "$jenkinsUsername":"$jenkinsApiToken" "$jenkinsURL/computer/(built-in)/api/json?depth=1" | jq '.monitorData["hudson.node_monitors.DiskSpaceMonitor"] | .size * 100 / .totalSize | floor' || true)
+
+DISK_STATUS=":red_circle:"
+if (( DISK_FREE >= 15 )); then
+  DISK_STATUS=":green_circle:"
+elif (( DISK_FREE >= 10 )); then
+  DISK_STATUS=":yellow_circle:"
+fi
+
 DASHBOARD_RESULT=$( curl -u $jenkinsUsername:$jenkinsApiToken "$jenkinsURL/view/Platform/api/json?depth=1")
 
 count=$(jq -r '.jobs | length' <<< $DASHBOARD_RESULT)
@@ -95,7 +104,7 @@ for ((i=0; i< ${count}; i++)); do
 done
 
 STATUS=":green_circle:"
-for result in "${BUILD_STATUS_RESULTS[@]}"; do
+for result in "$DISK_STATUS" "${BUILD_STATUS_RESULTS[@]}"; do
     if [[ "$result" == *"red_circle"* ]]; then
       STATUS=":red_circle:"
       break
@@ -107,7 +116,7 @@ done
 # Send Slack notification only if CHECK_STATUS is red or yellow
 if [[ "$STATUS" == ":red_circle:" || "$STATUS" == ":yellow_circle:" ]]; then
   # Post initial header message
-  recordNotification $slackBotToken $slackChannelName ":jenkins: $STATUS  Jenkins Status" "$BUILD_QUEUE_STATUS _Build Queue :_ *$BUILD_QUEUE_COUNT* :sign-queue:"
+  recordNotification $slackBotToken $slackChannelName ":jenkins: $STATUS  Jenkins Status" "$BUILD_QUEUE_STATUS _Build Queue :_ *$BUILD_QUEUE_COUNT* :sign-queue:\n$DISK_STATUS _Disk Free :_ *${DISK_FREE:-?}%*"
   #Dashboard Status
   recordThreadResponse "$slackBotToken" "$slackChannelName" "_Dashboard Status:_\n$(printf "%s\n" "${BUILD_STATUS_RESULTS[@]}")" "$TS"
 fi
