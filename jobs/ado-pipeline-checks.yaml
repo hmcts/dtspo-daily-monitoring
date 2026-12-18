@@ -1,6 +1,9 @@
 parameters:
   - name: ado_pipelines
     type: object
+  - name: enable_immutable_postgres_backup
+    type: boolean
+    default: false
 
 jobs:
   - job: AdoPipelineChecks
@@ -38,6 +41,24 @@ jobs:
               --adoTimeForRed ${{ ado_pipeline.timeForRed }}
               --adoPipelineBranch "${{ ado_pipeline.branchName }}"
               --weekdayOnly ${{ ado_pipeline.weekdayOnly }}
+      - ${{ if eq(parameters.enable_immutable_postgres_backup, true) }}:
+        - task: Bash@3
+          displayName: 'Checking Azure pipeline: Immutable PostgreSQL backup'
+          continueOnError: true
+          inputs:
+            targetType: filePath
+            filePath: scripts/ado-backup-pipeline-monitor.sh
+            arguments: >
+              --adoToken $(azure-devops-token)
+              --adoOrganization hmcts-cpp
+              --adoProject cpp-apps
+              --adoPipelineName Immutable_PostgreSQL_backup
+              --adoPipelineDefinitionId 833
+              --adoTimeForAmber 1
+              --adoTimeForRed 3
+              --adoPipelineBranch refs/heads/main
+              --weekdayOnly false
+              --alertOnFailure true
       - task: Bash@3
         displayName: 'Stage Azure DevOps pipeline results'
         condition: always()

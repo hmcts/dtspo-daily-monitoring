@@ -18,6 +18,9 @@ schedules:
     always: 'true'
 
 parameters:
+  - name: enable_immutable_postgres_backup
+    type: boolean
+    default: false
   - name: gh_workflows
     type: object
     default:
@@ -337,6 +340,7 @@ jobs:
   - template: jobs/ado-pipeline-checks.yaml
     parameters:
       ado_pipelines: ${{ parameters.ado_pipelines }}
+      enable_immutable_postgres_backup: ${{ parameters.enable_immutable_postgres_backup }}
   - template: jobs/license-checks.yaml
   - template: jobs/service-principal-checks.yaml
     parameters:
