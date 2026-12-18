@@ -13,6 +13,7 @@ Update `azure-pipelines.yaml` by adding a new entry to the ado_pipeline paramete
   timeForRed: '5'
   pipelineName: my_pipeline_name
   branchName: "refs/heads/master"
+  weekdayOnly: false
 ```
 
 If your pipeline name uses dashes, `-`, and no spaces, then just enter it as is without any quotes e.g. `sds-azure-platform`.
@@ -26,6 +27,32 @@ This is due to an issue in the bash task for Azure Pipelines where it does not s
 If your pipeline name uses underscores, please replace these with spaces or dashes in Azure DevOps.
 
 `timeForAmber` and `timeForRed` are the amount of time in days that a pipeline should go without a successful run before showing an amber or red circle in the slack message.
+
+The immutable PostgreSQL backup check is a PoC, disabled by default via
+`enable_immutable_postgres_backup: false` in `azure-pipelines.yaml`. While
+disabled it adds no backup check on PR, scheduled or post-merge runs; existing
+pipeline checks continue to use their unchanged script. After the change freeze,
+the parameter can be set to `true` for a manual run or enabled by changing its
+default after review.
+
+The opt-in check uses `hmcts-cpp`, `cpp-apps`, definition `833`, and branch
+`refs/heads/main`. Its PoC thresholds are 1 day amber and 3 days red; confirm
+these against its actual schedule before enabling production monitoring. The
+latest **completed** run being failed or canceled is also reported red,
+alongside the normal stale-success result. An in-progress run is not treated as
+a completed failure. A missing successful run still uses the stale-success
+thresholds.
+
+The monitor uses the `azure-devops-token` secret from the `cftptl-intsvc` Key
+Vault, not the Azure service connection identity, for Azure DevOps requests.
+Before using this PoC, verify that the PAT owner is a member of `hmcts-cpp`,
+can access `cpp-apps` and view pipeline 833 and its builds, and that the PAT
+is valid for that organization with at least Build (Read) scope. The token must
+also continue to work for the existing `hmcts` pipelines; if it cannot cover
+both organizations, configure an appropriate separate credential before
+deployment. Access and the pipeline's organization have not been verified by
+this repository configuration alone. The PoC reports API/authentication errors
+red rather than interpreting them as missing runs.
 
 ## Slack notifications
 
